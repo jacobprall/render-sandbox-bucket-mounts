@@ -169,20 +169,23 @@ Dashboard or use the SDK's `sandboxes.terminate` method with `RENDER_API_KEY` an
   this example and use credentials scoped to the data they may access. A
   read-only mount also needs read-only IAM or R2 permissions to limit API access.
 - Each sandbox uses an outbound [allow-list](https://render.com/docs/sandboxes-creating#network-policy)
-  with only the hosts that the run needs: `deb.debian.org` (to install `s3fs`)
-  and the endpoint host of each selected bucket, such as
-  `s3.us-west-2.amazonaws.com`. Allow-list rules are HTTPS-only and match exact
-  hostnames, while the default image's apt sources use plain HTTP. The runner
-  therefore rewrites them to the HTTPS form of the same Debian mirror before
-  `apt-get update`. A workload you pass with `--command` can reach only these
-  hosts. To remove the Debian mirror from the list, install `s3fs` into a
+  for `deb.debian.org` (to install `s3fs`) and the configured storage endpoint
+  hosts, such as `s3.us-west-2.amazonaws.com`. The policy applies to outbound
+  HTTPS. Use exact hostnames for bucket endpoints wherever possible; wildcard
+  rules allow matching subdomains. The allow-list does not restrict requests
+  to a particular bucket or prefix on a shared endpoint. Scope access with
+  AWS IAM or R2 credentials.
+- The default image's APT sources use HTTP, so the runner switches them to
+  HTTPS before `apt-get update`. To omit `deb.debian.org`, preinstall `s3fs`
+  and FUSE tools in a
   [custom image](https://render.com/docs/sandboxes-creating#providing-a-custom-image)
-  or a snapshot and skip the install step.
+  or snapshot and remove the package-install step from the runner.
 - Render's [credential brokering](https://render.com/docs/sandboxes#beta-limitations)
-  can't replace these keys. It adds a static header, cookie, or query value to
-  matching HTTPS requests, but `s3fs` must compute a per-request SigV4 signature
-  from the secret key. For S3 and R2, scope the credentials instead: use a
-  short-lived role session limited to one bucket or prefix.
+  can't sign `s3fs` requests: `s3fs` computes a SigV4 signature for each request.
+  Use short-lived credentials scoped to the required bucket or prefix: an AWS
+  STS role session for S3 or
+  [R2 temporary credentials](https://developers.cloudflare.com/r2/api/s3/temporary-credentials/)
+  for R2.
 - A bucket mount has object-storage semantics. Renames are not atomic, multiple
   writers do not share file locks, and directory operations can require many
   requests. Use it for artifacts and file processing. Use a local filesystem for
